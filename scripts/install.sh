@@ -58,11 +58,12 @@ pick_python() {
 if [ ! -x "$VENV/bin/python" ] || ! "$VENV/bin/python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
   rm -rf "$VENV"
   if [ -n "$UV" ]; then
-    # On-device speech has no wheels for 3.14 yet: prefer 3.12 or 3.13 if one is here.
+    # On-device speech has no wheels for 3.14 yet: prefer 3.12 or 3.13 (local first, then download).
     "$UV" venv --quiet --no-python-downloads --python ">=3.12,<3.14" "$VENV" 2>/dev/null \
+      || "$UV" venv --quiet --python ">=3.12,<3.14" "$VENV" 2>/dev/null \
       || "$UV" venv --quiet --python ">=3.11" "$VENV"
   else
-    PY="$(pick_python)" || fail "Python 3.11 or newer is missing. Install uv (https://docs.astral.sh/uv/) or Python from python.org or Homebrew (brew install python)."
+    PY="$(pick_python)" || fail "Python 3.11 or newer is missing. Install uv (https://astral.sh) or Python from python.org or Homebrew (brew install python)."
     "$PY" -m venv "$VENV"
   fi
 fi
@@ -85,7 +86,7 @@ echo "    brain installed (pinned dependencies)"
 # Tell the app where its brain is. Paths only, never keys.
 SUPPORT="$HOME/Library/Application Support/Freefall"
 mkdir -p "$SUPPORT"
-"$VENV/bin/python" -c 'import json, sys; json.dump({"python": sys.argv[1], "root": sys.argv[2]}, open(sys.argv[3], "w"), indent=2)' \
+"$VENV/bin/python" -c 'import json, pathlib, sys; pathlib.Path(sys.argv[3]).write_text(json.dumps({"python": sys.argv[1], "root": sys.argv[2]}, indent=2) + "\n")' \
   "$VENV/bin/python" "$ROOT" "$SUPPORT/brain.json"
 echo "    recorded in $SUPPORT/brain.json"
 
@@ -109,4 +110,6 @@ echo "    make doctor                     check permissions and keys, with fixes
 echo "    make brain                      run the brain by hand (for the CLI or another client)"
 if [ "$OPEN" = 1 ] && [ "$APP_BUILD" = 1 ]; then
   open "$ROOT/app/build/Freefall.app"
+elif [ "$OPEN" = 1 ]; then
+  echo "    note: --open skipped because --brain does not build Freefall.app"
 fi
